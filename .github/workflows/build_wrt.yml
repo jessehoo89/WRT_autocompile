@@ -19,6 +19,7 @@ on:
           - jdcloud_ipq60xx_libwrt
           - link_nn6000v2_immwrt
           - linksys_mx4x00_immwrt
+          - linksys_mx4x00_libwrt
           - qihoo_360v6_immwrt
           - redmi_ax5_immwrt
           - redmi_ax6_immwrt
@@ -76,18 +77,19 @@ jobs:
         with:
           path: |
             ./action_build/.ccache
-            ./action_build/staging_dir
-          key: ${{ matrix.os }}-v2-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
+            ./action_build/staging_dir/host
+            ./action_build/staging_dir/toolchain-*
+          key: openwrt-build-v1-${{ matrix.os }}-${{ hashFiles('repo_flag') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ matrix.os }}-v2-${{ hashFiles('**/repo_flag') }}-
+            openwrt-build-v1-${{ matrix.os }}-${{ hashFiles('repo_flag') }}-
 
       - name: Refresh the cache
         run: |
-          if [ -d "./action_build/staging_dir" ]; then
-            find "./action_build/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r dir; do
-                find "$dir" -type f -exec touch {} +
-            done
-          fi
+          for dir in ./action_build/staging_dir/{host,toolchain-*}/stamp; do
+            if [ -d "$dir" ]; then
+              find "$dir" -type f -exec touch {} +
+            fi
+          done
 
       - name: Machine Information (Pre-build)
         run: |
@@ -119,13 +121,8 @@ jobs:
       - name: Build Firmware
         run: ./build.sh ${{ inputs.model }}
 
-      - name: Delete Old Cache
+      - name: Cache Status
         run: |
-          # 获取缓存列表并删除
-          gh cache list --key ${{ matrix.os }}-v2-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
-            gh cache delete "$key"
-          done
-          # 输出缓存状态
           echo "========cache status========"
           echo "ccache: $(du -sh ./action_build/.ccache | cut -f 1)"
           echo "staging: $(du -sh ./action_build/staging_dir | cut -f 1)"
@@ -136,9 +133,9 @@ jobs:
         with:
           path: |
             ./action_build/.ccache
-            ./action_build/staging_dir
-          key: ${{ matrix.os }}-v2-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
-
+            ./action_build/staging_dir/host
+            ./action_build/staging_dir/toolchain-*
+          key: openwrt-build-v1-${{ matrix.os }}-${{ hashFiles('repo_flag') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload build logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
