@@ -137,26 +137,26 @@ sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_e
 
 ### 命名规则
 
-设备名中包含 `nowifi` 即启用该模式，如：
+设备名中包含 `nowifi` 为命名约定，实际行为由 ini 的 `CONFIG_FRAGMENTS` 决定，如：
 - `zn_m2_immwrt_nowifi_kmod` ✓
 - `jdcloud_ipq60xx_immwrt_nowifi_kmod` ✓ (示例，需先创建对应配置)
 
 ### 工作原理
 
-`build.sh` 的 `apply_config()` 会自动检测设备名是否包含 `nowifi`：
+配置片段由 `compilecfg/*.ini` 的 `CONFIG_FRAGMENTS` 显式声明，`build.sh` 不再按设备名猜测：
 
-- ✅ **nowifi 设备** → 跳过 `nss.config` → 改用 `nss-wifi-off.config`
-  - 保留 NSS 核心驱动（NSS offload、驱动加速等）
+- ✅ **nowifi 设备** → `CONFIG_FRAGMENTS=nss-wifi-off,docker_deps,proxy`
+  - `nss-wifi-off.config` 保留 NSS 核心驱动（NSS offload、驱动加速等）
   - 全量禁用无线（8层覆盖：内核子系统 → NSS卸载 → ath驱动 → 固件 → 用户态工具 → 脚本 → ucode → LuCI界面）
-- ❌ **普通设备** → 沿用 `nss.config`，无线功能不受影响
+- ❌ **普通设备** → 声明 `nss` 或 `nssppe`，无线功能不受影响
 
 ### 创建新的 nowifi 编译选项
 
-1. 在 `wrt_core/compilecfg/` 创建 `{device}_nowifi_{variant}.ini`
+1. 在 `wrt_core/compilecfg/` 创建 `{device}_nowifi_{variant}.ini`，写入 `CONFIG_FRAGMENTS=nss-wifi-off,docker_deps,proxy`
 2. 在 `wrt_core/deconfig/` 创建 `{device}_nowifi_{variant}.config`
-3. `build.sh` 自动检测 nowifi 关键字 → 自动应用 `nss-wifi-off.config`
+3. 执行 `./build.sh <设备名> config_preview` 核对片段装配顺序
 
-> **注意：** `nss-wifi-off.config` 目前仅适用于高通 NSS 平台设备。非 NSS 设备的 nowifi 选项需自行配置无线禁用。
+> **注意：** 片段文件位于 `wrt_core/deconfig/fragments/`，`nss-wifi-off.config` 目前仅适用于高通 NSS 平台设备。非 NSS 设备的 nowifi 选项需自行配置无线禁用。
 
 ## 8. kmod包编译（ALL_KMODS 全量编译）
 
